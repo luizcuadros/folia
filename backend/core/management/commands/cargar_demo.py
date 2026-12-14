@@ -128,9 +128,9 @@ REGLAS = {
 }
 
 USUARIOS = [
-    ("lider@ceiba.demo", "Laura Gómez (líder GD del grupo)", [("alimentos", "LIDER_GD"), ("logistica", "LIDER_GD")]),
-    ("comite@ceiba.demo", "Andrés Rojas (comité Alimentos)", [("alimentos", "COMITE")]),
-    ("archivo@ceibalogistica.demo", "Paula Muñoz (archivo Logística)", [("logistica", "LIDER_GD")]),
+    ("lider@ceiba.demo", "Líder de gestión documental del grupo", [("alimentos", "LIDER_GD"), ("logistica", "LIDER_GD")]),
+    ("comite@ceiba.demo", "Secretario técnico del comité · Ceiba Alimentos", [("alimentos", "COMITE")]),
+    ("archivo@ceibalogistica.demo", "Responsable de archivo · Ceiba Logística", [("logistica", "LIDER_GD")]),
 ]
 
 
