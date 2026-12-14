@@ -3,7 +3,9 @@
 Sistema de gestión documental (SGD) para empresas privadas en Colombia, alineado con los lineamientos del Archivo General de la Nación (AGN): PGD, CCD, TRD/TVD, FUID, expediente electrónico y preservación digital.
 
 ## Estado
-**Módulo 1: levantamiento e instrumentos archivísticos** (backend y API).
+**Módulo 1: levantamiento e instrumentos archivísticos**: backend, API y aplicación web.
+
+Pantallas: ingreso, panel del grupo (avance por subsidiaria, ruta del PGD, bitácora), encuestas de unidad documental (partes I y II, tipos en orden del trámite, mapeo a series, validación), cuadro de clasificación y constructor de TRD (validador AGN, tipos documentales, memoria descriptiva, aprobación con acta y exportación a Excel).
 - Estructura orgánica, comité de archivo, actas, normograma y tipos documentales.
 - Encuesta de unidad documental.
 - Cuadro de Clasificación Documental (CCD) y TRD/TVD con versiones; una versión aprobada no se edita.
@@ -17,7 +19,7 @@ Sistema de gestión documental (SGD) para empresas privadas en Colombia, alinead
    ```bash
    cd backend && python manage.py runserver 0.0.0.0:8000
    ```
-4. Abre el puerto 8000 que ofrece Codespaces y entra en `/api/auth/login/`.
+4. En la pestaña **Puertos**, abre el 8000 con el ícono del globo. Se abre la aplicación con su pantalla de ingreso. (Si da error 502, quita el puerto y vuelve a agregarlo.)
 
 **Usuarios de demostración** (contraseña `Folia-Demo-2026`):
 | Usuario | Ve |
@@ -26,7 +28,7 @@ Sistema de gestión documental (SGD) para empresas privadas en Colombia, alinead
 | `comite@ceiba.demo` | Ceiba Alimentos |
 | `archivo@ceibalogistica.demo` | Solo Ceiba Logística |
 
-Rutas útiles: `/api/yo/`, `/api/dependencias/`, `/api/ccd/<id>/arbol/`, `/api/trd/<id>/validar/`, `/api/trd/<id>/aprobar/`, `/api/trd/<id>/exportar/`.
+La API sigue disponible en `/api/` (rutas útiles: `/api/yo/`, `/api/dependencias/`, `/api/ccd/<id>/arbol/`, `/api/trd/<id>/validar/`, `/api/trd/<id>/aprobar/`, `/api/trd/<id>/exportar/`).
 
 La TRD de demostración queda en borrador con dos errores a propósito (una serie sin tipos documentales y sin memoria descriptiva), para ver el validador en acción. **Los tiempos de retención son ficticios.**
 
@@ -34,6 +36,7 @@ La TRD de demostración queda en borrador con dos errores a propósito (una seri
 - `db/esquema/`: esquema SQL, fuente de verdad del modelo archivístico (reglas del AGN como restricciones, triggers, validador, RLS y auditoría).
 - `db/datos_prueba/`, `db/pruebas/`: pruebas del esquema en SQL.
 - `backend/`: Django + Django REST Framework. Los modelos son no gestionados: Django lee y escribe, pero el esquema lo define el SQL.
+- `frontend/`: React + TypeScript (Vite). `npm run build` compila en `backend/spa`, que Django sirve; la compilación se guarda en el repositorio para verla sin instalar Node. Para desarrollar: `npm install && npm run dev` (puerto 5173, reenvía `/api` a Django).
 - `.devcontainer/`: entorno de Codespaces (Python 3.12 + PostgreSQL 16).
 - `.github/workflows/`: pruebas automáticas en cada cambio.
 

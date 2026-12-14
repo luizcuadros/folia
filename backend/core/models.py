@@ -5,6 +5,7 @@ db/esquema/01_esquema_levantamiento.sql. Aquí solo se mapean las tablas.
 """
 import uuid
 
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 
@@ -160,6 +161,50 @@ class EncuestaOficina(Base):
 
     class Meta(Base.Meta):
         db_table = "encuesta_oficina"
+
+
+class EncuestaUnidad(Base):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    empresa = models.ForeignKey(Empresa, models.DO_NOTHING, db_column="empresa_id")
+    encuesta_oficina = models.ForeignKey(EncuestaOficina, models.DO_NOTHING, db_column="encuesta_oficina_id", related_name="unidades")
+    nombre_unidad = models.TextField()
+    funcion = models.TextField(null=True, blank=True)
+    soporte = ArrayField(models.TextField(), default=list, blank=True)
+    formato = models.TextField(null=True, blank=True)
+    ordenacion = models.TextField(null=True, blank=True)
+    estado_conservacion = models.TextField(null=True, blank=True)
+    deterioro = models.TextField(null=True, blank=True)
+    normas_reguladoras = models.TextField(null=True, blank=True)
+    tramite_original_copias = models.TextField(null=True, blank=True)
+    registrada_en_otra = models.BooleanField(null=True)
+    registrada_en_cual = models.TextField(null=True, blank=True)
+    oficinas_relacionadas = models.TextField(null=True, blank=True)
+    periodicidad = models.TextField(null=True, blank=True)
+    retencion_actual = models.TextField(null=True, blank=True)
+    quien_establece_retencion = models.TextField(null=True, blank=True)
+    consultan = ArrayField(models.TextField(), default=list, blank=True)
+    motivo_consulta = models.TextField(null=True, blank=True)
+    transferencias = models.TextField(null=True, blank=True)
+    consulta_en_central = models.TextField(null=True, blank=True)
+    problemas = models.TextField(null=True, blank=True)
+    observaciones = models.TextField(null=True, blank=True)
+    ccd_serie = models.ForeignKey("CcdSerie", models.DO_NOTHING, null=True, blank=True, db_column="ccd_serie_id")
+    ccd_subserie = models.ForeignKey("CcdSubserie", models.DO_NOTHING, null=True, blank=True, db_column="ccd_subserie_id")
+
+    class Meta(Base.Meta):
+        db_table = "encuesta_unidad"
+
+
+class EncuestaUnidadTipo(Base):
+    pk = models.CompositePrimaryKey("encuesta_unidad_id", "orden")
+    empresa = models.ForeignKey(Empresa, models.DO_NOTHING, db_column="empresa_id")
+    encuesta_unidad = models.ForeignKey(EncuestaUnidad, models.DO_NOTHING, db_column="encuesta_unidad_id", related_name="tipos")
+    orden = models.IntegerField()
+    nombre_tipo = models.TextField()
+    tipo_documental = models.ForeignKey(TipoDocumental, models.DO_NOTHING, null=True, blank=True, db_column="tipo_documental_id")
+
+    class Meta(Base.Meta):
+        db_table = "encuesta_unidad_tipo"
 
 
 class CcdVersion(Base):

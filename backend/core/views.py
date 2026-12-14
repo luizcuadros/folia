@@ -39,7 +39,9 @@ class PorEmpresa(ConContexto, viewsets.ModelViewSet):
     """
 
     def get_queryset(self):
-        qs = self.queryset
+        # .all() crea una consulta nueva en cada petición. Sin él, Django reutiliza el
+        # resultado guardado en el queryset de la clase y lo entrega a otros usuarios.
+        qs = self.queryset.all()
         empresa = self.request.headers.get("X-Empresa-Id")
         if empresa:
             qs = qs.filter(empresa_id=empresa)
@@ -59,10 +61,47 @@ PeriodoOrganicoViewSet = _vista(m.PeriodoOrganico, s.PeriodoOrganicoSerializer, 
 DependenciaViewSet = _vista(m.Dependencia, s.DependenciaSerializer, ("codigo",))
 ComiteViewSet = _vista(m.Comite, s.ComiteSerializer)
 ActaViewSet = _vista(m.Acta, s.ActaSerializer, ("fecha",))
-EncuestaOficinaViewSet = _vista(m.EncuestaOficina, s.EncuestaOficinaSerializer, ("fecha",))
 CcdSerieViewSet = _vista(m.CcdSerie, s.CcdSerieSerializer, ("codigo",))
 CcdSubserieViewSet = _vista(m.CcdSubserie, s.CcdSubserieSerializer, ("codigo",))
-TrdReglaViewSet = _vista(m.TrdRegla, s.TrdReglaSerializer)
+
+
+class TrdReglaViewSet(PorEmpresa):
+    queryset = m.TrdRegla.objects.select_related("serie__dependencia", "subserie").prefetch_related(
+        "tipos__tipo_documental").order_by("serie__dependencia__codigo", "serie__codigo", "subserie__codigo")
+    serializer_class = s.TrdReglaDetalleSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        version = self.request.query_params.get("trd_version")
+        return qs.filter(trd_version_id=version) if version else qs
+
+
+class EncuestaOficinaViewSet(PorEmpresa):
+    queryset = m.EncuestaOficina.objects.select_related("dependencia").order_by("dependencia__codigo")
+    serializer_class = s.EncuestaOficinaDetalleSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(encuestador_id=self.request.usuario_sgd.id)
+
+    @action(detail=True, methods=["post"])
+    def cerrar(self, request, pk=None):
+        """El jefe de la dependencia valida la encuesta (Parte I y II completas)."""
+        enc = self.get_object()
+        if not enc.unidades.exists():
+            raise ValidationError("La encuesta no tiene unidades documentales.")
+        m.EncuestaOficina.objects.filter(id=enc.id).update(estado="VALIDADA_JEFE", validada_por_id=request.usuario_sgd.id)
+        enc.refresh_from_db()
+        return Response(self.get_serializer(enc).data)
+
+
+class EncuestaUnidadViewSet(PorEmpresa):
+    queryset = m.EncuestaUnidad.objects.select_related("ccd_serie").prefetch_related("tipos").order_by("nombre_unidad")
+    serializer_class = s.EncuestaUnidadSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        enc = self.request.query_params.get("encuesta")
+        return qs.filter(encuesta_oficina_id=enc) if enc else qs
 
 
 class EmpresaViewSet(ConContexto, viewsets.ReadOnlyModelViewSet):
@@ -75,7 +114,7 @@ class CatalogoViewSet(ConContexto, viewsets.ModelViewSet):
 
     def get_queryset(self):
         empresa = self.request.headers.get("X-Empresa-Id")
-        qs = self.queryset
+        qs = self.queryset.all()
         if empresa:
             emp = m.Empresa.objects.filter(id=empresa).first()
             if emp is None:

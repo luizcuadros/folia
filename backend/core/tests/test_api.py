@@ -101,3 +101,73 @@ class FlujoLevantamientoTest(TransactionTestCase):
 
     def test_sin_sesion_no_entra(self):
         self.assertEqual(APIClient().get("/api/dependencias/").status_code, 403)
+
+
+class FrontendApiTest(FlujoLevantamientoTest):
+    """Endpoints que usa la aplicación React."""
+
+    def test_sesion_json_con_csrf(self):
+        from django.test import Client
+        c = Client(enforce_csrf_checks=True)
+        r = c.get("/api/sesion/")
+        self.assertFalse(r.json()["autenticado"])
+        token = r.json()["csrf"]
+        r = c.post("/api/sesion/", {"email": "lider@ceiba.demo", "password": "mala"}, content_type="application/json",
+                   HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(r.status_code, 400)
+        r = c.post("/api/sesion/", {"email": "lider@ceiba.demo", "password": "Folia-Demo-2026"},
+                   content_type="application/json", HTTP_X_CSRFTOKEN=token)
+        self.assertTrue(r.json()["autenticado"])
+        self.assertEqual(r.json()["usuario"]["nombre"], "Líder de gestión documental del grupo")
+
+    def test_resumen_y_bitacora_por_empresa(self):
+        lider = self.cliente("lider@ceiba.demo").get("/api/resumen/").json()
+        alim = next(e for e in lider["empresas"] if e["razon_social"].startswith("Ceiba Alimentos"))
+        self.assertEqual((alim["series"], alim["trd"]["errores"], alim["encuestas_cerradas"]), (13, 2, 2))
+        self.assertEqual(alim["fase"], 3)
+        self.assertTrue(lider["bitacora_integra"])
+        # La responsable de Logística modifica algo suyo y no ve eventos de Alimentos
+        c = self.cliente("archivo@ceibalogistica.demo")
+        dep = c.get("/api/dependencias/").json()[0]
+        c.patch(f"/api/dependencias/{dep['id']}/", {"nombre": "Gerencia"}, format="json")
+        r = c.get("/api/resumen/").json()
+        self.assertEqual(len(r["empresas"]), 1)
+        self.assertTrue(r["actividad"])
+        self.assertTrue(all("Alimentos" not in a["texto"] for a in r["actividad"]))
+
+    def test_encuesta_con_unidades_y_tipos(self):
+        c = self.cliente("lider@ceiba.demo")
+        h = {"HTTP_X_EMPRESA_ID": str(self.alim.id)}
+        dep = m.Dependencia.objects.get(empresa=self.alim, codigo="500")
+        r = c.post("/api/encuestas/", {"empresa": str(self.alim.id), "dependencia": str(dep.id), "fecha": "2026-12-14"},
+                   format="json", **h)
+        self.assertEqual(r.status_code, 201, r.content)
+        enc = r.json()["id"]
+        self.assertEqual(c.post(f"/api/encuestas/{enc}/cerrar/", **h).status_code, 400)
+        r = c.post("/api/encuesta-unidades/", {
+            "empresa": str(self.alim.id), "encuesta_oficina": enc, "nombre_unidad": "Órdenes de compra",
+            "soporte": ["ELECTRONICO"], "formato": "EXPEDIENTE",
+            "tipos": [{"orden": 1, "nombre_tipo": "Requisición"}, {"orden": 2, "nombre_tipo": "Orden de compra"}]},
+            format="json", **h)
+        self.assertEqual(r.status_code, 201, r.content)
+        unidades = c.get(f"/api/encuesta-unidades/?encuesta={enc}", **h).json()
+        self.assertEqual([t["nombre_tipo"] for t in unidades[0]["tipos"]], ["Requisición", "Orden de compra"])
+        r = c.post(f"/api/encuestas/{enc}/cerrar/", **h)
+        self.assertEqual(r.json()["estado"], "VALIDADA_JEFE")
+
+    def test_reglas_con_nombres_y_filtro_por_version(self):
+        c = self.cliente("lider@ceiba.demo")
+        reglas = c.get(f"/api/trd-reglas/?trd_version={self.trd.id}").json()
+        self.assertEqual(len(reglas), 16)
+        pqrs = next(x for x in reglas if x["serie_codigo"] == "400.25")
+        self.assertEqual((pqrs["dependencia_codigo"], pqrs["tipos"]), ("400", []))
+
+    def test_spa_sin_compilar_o_compilada(self):
+        r = self.client.get("/trd")
+        self.assertIn(r.status_code, (200, 503))
+
+    def test_no_reutiliza_resultados_entre_usuarios(self):
+        """Regresión: el queryset de clase no debe entregar a un usuario lo que consultó otro."""
+        self.assertEqual(len(self.cliente("lider@ceiba.demo").get("/api/dependencias/").json()), 11)
+        deps = self.cliente("archivo@ceibalogistica.demo").get("/api/dependencias/").json()
+        self.assertEqual({d["empresa"] for d in deps}, {str(self.log.id)})

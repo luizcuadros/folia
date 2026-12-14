@@ -183,6 +183,7 @@ class Command(BaseCommand):
         ccd = self._ccd(emp["alimentos"], a, SERIES_ALIMENTOS)
         trd = m.TrdVersion.objects.create(empresa=emp["alimentos"], tipo="TRD", ccd_version=ccd, version=1)
         self._reglas(emp["alimentos"], trd, a, tipos, normas)
+        self._encuestas(emp["alimentos"], a, ccd, usuarios["lider@ceiba.demo"])
 
         # Logística: estructura pequeña y CCD en borrador
         self._estructura(emp["logistica"], [
@@ -222,6 +223,30 @@ class Command(BaseCommand):
         m.CcdVersion.objects.filter(id=ccd.id).update(estado="VIGENTE", acta=est["actas"]["ccd"], vigente_desde=date(2026, 12, 1))
         ccd.refresh_from_db()
         return ccd
+
+    def _encuestas(self, empresa, est, ccd, encuestador):
+        """Dos encuestas validadas y una en curso (Talento Humano), como en el diseño."""
+        series = {x.codigo: x for x in m.CcdSerie.objects.filter(ccd_version=ccd)}
+        plan = [
+            ("110", "VALIDADA_JEFE", [("Contratos", "110.05", ["Solicitud", "Contrato", "Póliza", "Acta de liquidación"])]),
+            ("210", "VALIDADA_JEFE", [("Comprobantes contables", "210.05", ["Comprobante de egreso", "Factura de proveedor"]),
+                                      ("Libros contables", "210.10", ["Libro diario", "Libro mayor"])]),
+            ("300", "BORRADOR", [("Historias laborales", "300.15", ["Hoja de vida", "Contrato laboral", "Afiliaciones", "Liquidación"]),
+                                 ("Nómina", "300.20", ["Nómina", "Planilla de aportes"])]),
+        ]
+        for dep, estado, unidades in plan:
+            enc = m.EncuestaOficina.objects.create(
+                empresa=empresa, dependencia=est["deps"][dep], fecha=date(2026, 12, 3), encuestador=encuestador,
+                funciones="Funciones según el manual de funciones aprobado en el acta de junta 15.",
+                realiza_seleccion_descarte=False, sistema_organizacion="Por asunto y orden cronológico",
+                volumen_anual_metros=2, estado=estado, validada_por=encuestador if estado != "BORRADOR" else None)
+            for nombre, serie, tdocs in unidades:
+                u = m.EncuestaUnidad.objects.create(
+                    empresa=empresa, encuesta_oficina=enc, nombre_unidad=nombre, soporte=["PAPEL", "ELECTRONICO"],
+                    formato="EXPEDIENTE", ordenacion="CRONOLOGICA", periodicidad="MENSUAL", ccd_serie=series[serie],
+                    retencion_actual="Mientras dura el trámite", consultan=["MISMA_OFICINA"])
+                for i, t in enumerate(tdocs, start=1):
+                    m.EncuestaUnidadTipo.objects.create(empresa=empresa, encuesta_unidad=u, orden=i, nombre_tipo=t)
 
     def _reglas(self, empresa, trd, est, tipos, normas):
         series = {x.codigo: x for x in m.CcdSerie.objects.filter(ccd_version=trd.ccd_version)}

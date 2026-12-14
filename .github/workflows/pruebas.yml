@@ -31,6 +31,12 @@ jobs:
           psql -h localhost -U postgres -d sgdsql -v ON_ERROR_STOP=1 -q -f db/esquema/01_esquema_levantamiento.sql
           psql -h localhost -U postgres -d sgdsql -v ON_ERROR_STOP=1 -q -f db/datos_prueba/02_datos_prueba.sql
           psql -h localhost -U postgres -d sgdsql -q -f db/pruebas/03_pruebas.sql
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Compilar el frontend
+        working-directory: frontend
+        run: npm ci && npm run build
       - name: Pruebas de la API
         working-directory: backend
         run: python manage.py test core

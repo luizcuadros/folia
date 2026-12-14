@@ -76,3 +76,75 @@ class TrdReglaSerializer(serializers.ModelSerializer):
         if tipos is not None:
             self._guardar_tipos(regla, tipos)
         return regla
+
+
+class TrdReglaTipoDetalleSerializer(TrdReglaTipoSerializer):
+    tipo_documental_nombre = serializers.CharField(source="tipo_documental.nombre", read_only=True)
+
+    class Meta(TrdReglaTipoSerializer.Meta):
+        fields = TrdReglaTipoSerializer.Meta.fields + ("tipo_documental_nombre",)
+
+
+class TrdReglaDetalleSerializer(TrdReglaSerializer):
+    """Regla con los nombres que la interfaz necesita para pintar la tabla."""
+
+    tipos = TrdReglaTipoDetalleSerializer(many=True, required=False)
+    serie_codigo = serializers.CharField(source="serie.codigo", read_only=True)
+    serie_nombre = serializers.CharField(source="serie.nombre", read_only=True)
+    subserie_codigo = serializers.CharField(source="subserie.codigo", read_only=True, default=None)
+    subserie_nombre = serializers.CharField(source="subserie.nombre", read_only=True, default=None)
+    dependencia_id = serializers.UUIDField(source="serie.dependencia_id", read_only=True)
+    dependencia_codigo = serializers.CharField(source="serie.dependencia.codigo", read_only=True)
+    dependencia_nombre = serializers.CharField(source="serie.dependencia.nombre", read_only=True)
+
+    def _guardar_tipos(self, regla, tipos):
+        tipos = [{k: v for k, v in t.items() if k != "tipo_documental_nombre"} for t in tipos]
+        super()._guardar_tipos(regla, tipos)
+
+
+class EncuestaUnidadTipoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = m.EncuestaUnidadTipo
+        fields = ("orden", "nombre_tipo", "tipo_documental")
+
+
+class EncuestaUnidadSerializer(serializers.ModelSerializer):
+    tipos = EncuestaUnidadTipoSerializer(many=True, required=False)
+    serie_codigo = serializers.CharField(source="ccd_serie.codigo", read_only=True, default=None)
+    serie_nombre = serializers.CharField(source="ccd_serie.nombre", read_only=True, default=None)
+
+    class Meta:
+        model = m.EncuestaUnidad
+        fields = "__all__"
+        read_only_fields = ("id",)
+
+    def _guardar_tipos(self, unidad, tipos):
+        m.EncuestaUnidadTipo.objects.filter(encuesta_unidad=unidad).delete()
+        for t in tipos:
+            m.EncuestaUnidadTipo.objects.create(empresa_id=unidad.empresa_id, encuesta_unidad=unidad, **t)
+
+    @transaction.atomic
+    def create(self, datos):
+        tipos = datos.pop("tipos", [])
+        unidad = super().create(datos)
+        self._guardar_tipos(unidad, tipos)
+        return unidad
+
+    @transaction.atomic
+    def update(self, unidad, datos):
+        tipos = datos.pop("tipos", None)
+        unidad = super().update(unidad, datos)
+        if tipos is not None:
+            self._guardar_tipos(unidad, tipos)
+        return unidad
+
+
+class EncuestaOficinaDetalleSerializer(serializers.ModelSerializer):
+    dependencia_codigo = serializers.CharField(source="dependencia.codigo", read_only=True)
+    dependencia_nombre = serializers.CharField(source="dependencia.nombre", read_only=True)
+    total_unidades = serializers.IntegerField(source="unidades.count", read_only=True)
+
+    class Meta:
+        model = m.EncuestaOficina
+        fields = "__all__"
+        read_only_fields = ("id", "encuestador", "validada_por")

@@ -770,3 +770,19 @@ GRANT SELECT ON v_trd_formato_oficial TO sgd_app;
 -- Objetos creados en el futuro dentro del esquema también quedan disponibles para la app
 ALTER DEFAULT PRIVILEGES IN SCHEMA sgd GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO sgd_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA sgd GRANT EXECUTE ON FUNCTIONS TO sgd_app;
+
+-- ---------------------------------------------------------------------
+-- 15. Bitácora visible solo para las empresas del usuario
+--     (la inserción la hace fn_auditar como dueño, por eso no la afecta)
+-- ---------------------------------------------------------------------
+ALTER TABLE evento_auditoria ENABLE ROW LEVEL SECURITY;
+CREATE POLICY p_empresa ON evento_auditoria FOR SELECT TO sgd_app
+  USING (empresa_id IN (SELECT fn_empresas_usuario()));
+
+-- La verificación de la cadena recorre todos los eventos, aunque quien la
+-- pida solo pueda leer los de sus empresas. Solo devuelve id y resultado.
+CREATE OR REPLACE FUNCTION fn_verificar_auditoria()
+RETURNS TABLE (id bigint, ok boolean) LANGUAGE sql STABLE SECURITY DEFINER SET search_path = sgd AS $$
+  SELECT e.id, e.hash_previo IS NOT DISTINCT FROM lag(e.hash) OVER (ORDER BY e.id)
+  FROM evento_auditoria e ORDER BY e.id
+$$;

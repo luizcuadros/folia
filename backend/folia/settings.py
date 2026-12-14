@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
     "rest_framework",
     "core",
 ]
@@ -77,8 +78,11 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+# Compilación del frontend (Vite escribe aquí; ver frontend/vite.config.ts)
+SPA_DIR = BASE_DIR / "spa"
+STATICFILES_DIRS = [SPA_DIR] if SPA_DIR.exists() else []
 LOGIN_URL = "/api/auth/login/"
-LOGIN_REDIRECT_URL = "/api/"
+LOGIN_REDIRECT_URL = "/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
