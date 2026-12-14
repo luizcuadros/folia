@@ -765,3 +765,8 @@ LEFT JOIN ccd_subserie ss ON ss.id = r.subserie_id
 LEFT JOIN trd_regla_tipo t ON t.trd_regla_id = r.id
 LEFT JOIN tipo_documental td ON td.id = t.tipo_documental_id
 GROUP BY v.id, e.razon_social, d.codigo, d.nombre, s.codigo, ss.codigo, s.nombre, ss.nombre, r.id;
+
+GRANT SELECT ON v_trd_formato_oficial TO sgd_app;
+-- Objetos creados en el futuro dentro del esquema también quedan disponibles para la app
+ALTER DEFAULT PRIVILEGES IN SCHEMA sgd GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO sgd_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA sgd GRANT EXECUTE ON FUNCTIONS TO sgd_app;
